@@ -97,6 +97,39 @@ function calcRateMbps(prevBytes, currBytes, dtSec) {
 	return (diff * 8) / (dtSec * 1000000);
 }
 
+function calcPpRates(prevPp, currPp, dtSec) {
+	if (!prevPp || !currPp || !dtSec || dtSec <= 0)
+		return { up: 0, dn: 0, total: 0, exact: currPp ? currPp.has_dir_bytes === true : false };
+
+	if (currPp.has_dir_bytes && prevPp.has_dir_bytes) {
+		var up = calcRateMbps(prevPp.hw_bytes_up, currPp.hw_bytes_up, dtSec);
+		var dn = calcRateMbps(prevPp.hw_bytes_dn, currPp.hw_bytes_dn, dtSec);
+		return { up: up, dn: dn, total: up + dn, exact: true };
+	}
+
+	var total = calcRateMbps(prevPp.hw_bytes_total, currPp.hw_bytes_total, dtSec);
+	var dUp = (currPp.cla_up_fwd || 0) - (prevPp.cla_up_fwd || 0);
+	var dDn = (currPp.cla_dn_fwd || 0) - (prevPp.cla_dn_fwd || 0);
+
+	if (dUp < 0)
+		dUp = 0;
+	if (dDn < 0)
+		dDn = 0;
+
+	var sumPkts = dUp + dDn;
+
+	if (total > 0 && sumPkts > 0) {
+		return {
+			up: total * (dUp / sumPkts),
+			dn: total * (dDn / sumPkts),
+			total: total,
+			exact: false
+		};
+	}
+
+	return { up: 0, dn: 0, total: total, exact: false };
+}
+
 function formatPonMode(mode) {
 	switch (mode) {
 	case 'xgpon':
@@ -283,11 +316,7 @@ function renderKpiSection(data, prev, dtSec) {
 	/* PP Hardware Offload KPI card */
 	var pp = data.pp || {};
 	var prevPp = prev ? (prev.pp || null) : null;
-	var ppMbps = calcRateMbps(
-		prevPp ? prevPp.hw_bytes_total : null,
-		pp.hw_bytes_total,
-		dtSec
-	);
+	var ppRates = calcPpRates(prevPp, pp, dtSec);
 	var ppBadgeText = !pp.available ? _('Unavailable') :
 		(pp.enabled && pp.hw_cla_active ? _('CLA Active') :
 			(pp.enabled ? _('Enabled') : _('Disabled')));
@@ -296,6 +325,14 @@ function renderKpiSection(data, prev, dtSec) {
 	var ppCap = (pp.flows_ext_max || 0) + 1024;
 	var ppBarPct = pp.available && pp.flows_active > 0 ?
 		Math.min(100, Math.max(4, Math.round((pp.flows_active / ppCap) * 100))) : 0;
+	var ppTotalFooter = !pp.available ?
+		_('Requires debugfs zx279131-pp') :
+		(pp.has_dir_bytes ?
+			_('Total ↓ %s · ↑ %s').format(
+				formatBytes(pp.hw_bytes_dn || 0),
+				formatBytes(pp.hw_bytes_up || 0)
+			) :
+			_('Total offloaded: %s').format(formatBytes(pp.hw_bytes_total || 0)));
 
 	var ppCard = E('div', { 'class': 'zx-hw-card' }, [
 		E('div', { 'class': 'zx-hw-card-top' }, [
@@ -304,18 +341,25 @@ function renderKpiSection(data, prev, dtSec) {
 		]),
 		E('div', { 'class': 'zx-hw-kpi-val zx-hw-mono' },
 			pp.available ?
-				(_('%d flows').format(pp.flows_active || 0) + ' · ' + formatMbps(ppMbps)) :
+				_('%d flows').format(pp.flows_active || 0) :
 				_('Not detected')),
+		pp.available ? E('div', { 'class': 'zx-hw-dir-row zx-hw-mono' }, [
+			E('span', { 'class': 'zx-hw-dir-item' }, [
+				E('span', { 'class': 'zx-hw-rx-label' }, '↓ ' + _('DN')),
+				E('strong', {}, formatMbps(ppRates.dn))
+			]),
+			E('span', { 'class': 'zx-hw-dir-item' }, [
+				E('span', { 'class': 'zx-hw-tx-label' }, '↑ ' + _('UP')),
+				E('strong', {}, formatMbps(ppRates.up))
+			])
+		]) : E('div', { 'class': 'zx-hw-muted' }, '--'),
 		E('div', { 'class': 'zx-hw-track' }, [
 			E('div', {
 				'class': 'zx-hw-fill zx-hw-fill-primary',
 				'style': 'width:' + ppBarPct + '%'
 			})
 		]),
-		E('div', { 'class': 'zx-hw-muted zx-hw-mono' },
-			pp.available ?
-				_('Total offloaded: %s').format(formatBytes(pp.hw_bytes_total || 0)) :
-				_('Requires debugfs zx279131-pp'))
+		E('div', { 'class': 'zx-hw-muted zx-hw-mono' }, ppTotalFooter)
 	]);
 
 	/* Memory KPI card */
@@ -441,11 +485,7 @@ function renderPortsAndPpSection(data, prev, dtSec, detailsOpen) {
 	}
 
 	/* PP Hardware Offload Details */
-	var ppMbps = calcRateMbps(
-		prevPp ? prevPp.hw_bytes_total : null,
-		pp.hw_bytes_total,
-		dtSec
-	);
+	var ppRates = calcPpRates(prevPp, pp, dtSec);
 
 	var ppBox;
 
@@ -521,11 +561,24 @@ function renderPortsAndPpSection(data, prev, dtSec, detailsOpen) {
 				]),
 				E('div', { 'class': 'zx-hw-pp-card' }, [
 					E('div', { 'class': 'zx-hw-muted' }, _('CLA Hardware Forwarding (UP / DN)')),
-					E('div', { 'class': 'zx-hw-pp-val zx-hw-mono' },
-						'UP ' + formatCount(pp.cla_up_fwd) + ' · DN ' + formatCount(pp.cla_dn_fwd) + ' ' + _('pkts')),
+					E('div', { 'class': 'zx-hw-dir-row zx-hw-mono' }, [
+						E('span', { 'class': 'zx-hw-dir-item' }, [
+							E('span', { 'class': 'zx-hw-rx-label' }, '↓ ' + _('DN')),
+							E('strong', {}, formatMbps(ppRates.dn))
+						]),
+						E('span', { 'class': 'zx-hw-muted' },
+							formatCount(pp.cla_dn_fwd) + ' ' + _('pkts'))
+					]),
+					E('div', { 'class': 'zx-hw-dir-row zx-hw-mono' }, [
+						E('span', { 'class': 'zx-hw-dir-item' }, [
+							E('span', { 'class': 'zx-hw-tx-label' }, '↑ ' + _('UP')),
+							E('strong', {}, formatMbps(ppRates.up))
+						]),
+						E('span', { 'class': 'zx-hw-muted' },
+							formatCount(pp.cla_up_fwd) + ' ' + _('pkts'))
+					]),
 					E('div', { 'class': 'zx-hw-muted zx-hw-mono' },
-						_('HW Throughput: %s · Drop: %s / %s').format(
-							formatMbps(ppMbps),
+						_('Drops: UP %s / DN %s').format(
 							formatCount(pp.cla_up_drop),
 							formatCount(pp.cla_dn_drop)
 						))

@@ -392,6 +392,22 @@ body.dark .zx-hw-root {
 .zx-hw-rx-label { color: var(--zxhw-success); }
 .zx-hw-tx-label { color: var(--zxhw-primary); }
 
+.zx-hw-dir-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px 10px;
+	font-size: 12px;
+}
+
+.zx-hw-dir-item {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	white-space: nowrap;
+}
+
 .zx-hw-pp-box {
 	border: 1px solid var(--zxhw-border-soft);
 	border-radius: 8px;

@@ -67,6 +67,15 @@ msgstr ""
 msgid "Total offloaded: %s"
 msgstr ""
 
+msgid "Total ↓ %s · ↑ %s"
+msgstr ""
+
+msgid "DN"
+msgstr ""
+
+msgid "UP"
+msgstr ""
+
 msgid "Requires debugfs zx279131-pp"
 msgstr ""
 
@@ -172,7 +181,7 @@ msgstr ""
 msgid "pkts"
 msgstr ""
 
-msgid "HW Throughput: %s · Drop: %s / %s"
+msgid "Drops: UP %s / DN %s"
 msgstr ""
 
 msgid "Wi-Fi IDM Offload & BMU Buffer"

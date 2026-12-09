@@ -370,6 +370,9 @@ function read_pp() {
 		flows_deleted: 0,
 		flows_failed: 0,
 		hw_bytes_total: 0,
+		hw_bytes_up: 0,
+		hw_bytes_dn: 0,
+		has_dir_bytes: false,
 		cla_up_fwd: 0,
 		cla_up_trap: 0,
 		cla_up_drop: 0,
@@ -444,6 +447,14 @@ function read_pp() {
 	m = match(text, /hw_bytes_total:\s*(\d+)/);
 	if (m)
 		pp.hw_bytes_total = +m[1];
+
+	let m_up = match(text, /hw_bytes_up:\s*(\d+)/);
+	let m_dn = match(text, /hw_bytes_dn:\s*(\d+)/);
+	if (m_up && m_dn) {
+		pp.hw_bytes_up = +m_up[1];
+		pp.hw_bytes_dn = +m_dn[1];
+		pp.has_dir_bytes = true;
+	}
 
 	m = match(text, /ext_ddr:\s*enabled=(\d+)/);
 	if (m)

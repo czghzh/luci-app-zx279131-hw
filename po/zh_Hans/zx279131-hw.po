@@ -76,6 +76,15 @@ msgstr "未检测到"
 msgid "Total offloaded: %s"
 msgstr "累计硬加速 %s"
 
+msgid "Total ↓ %s · ↑ %s"
+msgstr "累计 ↓ %s · ↑ %s"
+
+msgid "DN"
+msgstr "下行"
+
+msgid "UP"
+msgstr "上行"
+
 msgid "Requires debugfs zx279131-pp"
 msgstr "需要 debugfs zx279131-pp"
 
@@ -181,8 +190,8 @@ msgstr "CLA 硬件转发统计（上行 / 下行）"
 msgid "pkts"
 msgstr "包"
 
-msgid "HW Throughput: %s · Drop: %s / %s"
-msgstr "硬加速实时吞吐: %s · 丢包: %s / %s"
+msgid "Drops: UP %s / DN %s"
+msgstr "丢包: 上行 %s / 下行 %s"
 
 msgid "Wi-Fi IDM Offload & BMU Buffer"
 msgstr "Wi-Fi IDM 硬件直通 & BMU 缓冲"
